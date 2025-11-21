@@ -1,8 +1,38 @@
 <script setup>
 import { ref } from "vue";
-import TextInput from './TextInput.vue'
+import TextInput from "./TextInput.vue";
+import AIResponse from "./AIResponse.vue";
 
-const translatedText = ref("");
+const messages = ref([]);
+
+async function handleSubmitText(text) {
+  // Add user message
+  messages.value.push({ type: "user", text });
+
+  try {
+    const response = await fetch(
+      "https://2ngrw7kq-3004.use2.devtunnels.ms/api/shakespeare/translate",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text }),
+      }
+    );
+    const data = await response.json();
+    console.log(data);
+    // Assuming the API returns { translated: "..." }
+    messages.value.push({ type: "ai", text: data.translated });
+    console.log(messages.value);
+  } catch (error) {
+    console.error("Error translating:", error);
+    messages.value.push({
+      type: "ai",
+      text: "Alas, an error hath occurred in translation!",
+    });
+  }
+}
 </script>
 
 <template>
@@ -10,13 +40,26 @@ const translatedText = ref("");
     <h1>Traductor de Quejas a Idioma Shakespeariano</h1>
     <p>Convierte quejas modernas a lenguaje dramático clásico</p>
 
-    <div class="input-section">
-      <TextInput />
-    </div>    
+    <div class="chat-container">
+      <div class="messages">
+        <div
+          v-for="(message, index) in messages"
+          :key="index"
+          :class="message.type === 'user' ? 'user-message' : 'ai-message'"
+        >
+          <template v-if="message.type === 'user'">
+            <div class="user-bubble">{{ message.text }}</div>
+          </template>
+          <template v-else>
+            <AIResponse :response="message.text" />
+          </template>
+        </div>
+      </div>
+    </div>
 
-    <div class="output-section" v-if="translatedText">
-      <h2>Queja Shakespeariana:</h2>
-      <p class="translated">{{ translatedText }}</p>>
+    <div class="input-section">
+      <TextInput @submitText="handleSubmitText" />
+      <button @click="resetChat" class="reset-button">Reiniciar Chat</button>
     </div>
   </div>
 </template>
@@ -27,7 +70,12 @@ const translatedText = ref("");
   margin: 20px auto;
   padding: 30px;
   font-family: "Georgia", "Times New Roman", serif;
-  background: linear-gradient(135deg, var(--primary-gradient) 0%, var(--secondary-gradient) 50%, var(--primary-gradient) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--primary-gradient) 0%,
+    var(--secondary-gradient) 50%,
+    var(--primary-gradient) 100%
+  );
   color: var(--text-primary);
   text-shadow: 0 0 15px var(--accent-gold);
   border-radius: 15px;
@@ -42,6 +90,25 @@ h1 {
   font-size: 2.5em;
   margin-bottom: 10px;
   font-family: "Cinzel", serif;
+  animation: fadeInUp 1s ease-out 0.2s both;
+  position: relative;
+}
+
+h1::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent-gold),
+    transparent
+  );
+  animation: glow 2s ease-in-out infinite;
 }
 
 .translator > p {
@@ -59,60 +126,101 @@ h1 {
   padding: 10px;
 }
 
-.output-section {
-  margin-top: 40px;
-  padding: 25px;
-  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text fill="%23f4e4bc" font-size="100" y="80">📜</text></svg>')
-      no-repeat center,
-    linear-gradient(135deg, #f4e4bc 0%, #deb887 100%);
-  border-radius: 15px;
-  border: 2px solid #8b4513;
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.2);
+.chat-container {
+  margin-bottom: 20px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  border: 1px solid var(--border-color1);
+  animation: fadeInUp 1s ease-out 0.7s both;
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.3), var(--glow-gold);
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+}
+
+.user-message {
+  display: flex;
+  justify-content: flex-end;
+  margin: 5px 0;
+  animation: slideInRight 0.5s ease-out both;
+}
+
+.ai-message {
+  display: flex;
+  justify-content: flex-start;
+  margin: 5px 0;
+  animation: slideInLeft 0.5s ease-out both;
+}
+
+.user-bubble {
+  max-width: 70%;
+  padding: 10px 15px;
+  background: linear-gradient(
+    135deg,
+    var(--bubble-user) 0%,
+    var(--bubble-user-light) 100%
+  );
+  color: var(--text-primary);
+  border-radius: 20px 20px 5px 20px;
+  border: 2px solid var(--bubble-outline);
+  box-shadow: 0 2px 4px var(--shadow-soft), 0 0 10px rgba(45, 58, 115, 0.3);
+  font-family: "Georgia", serif;
+  font-size: 16px;
+  line-height: 1.5;
   position: relative;
 }
 
-.output-section::before {
-  content: "";
-  position: absolute;
-  top: -10px;
-  left: 20px;
-  width: 20px;
-  height: 20px;
-  background: #2c1810;
-  border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-
-.output-section::after {
+.user-bubble::after {
   content: "";
   position: absolute;
   bottom: -10px;
   right: 20px;
-  width: 20px;
-  height: 20px;
-  background: #2c1810;
-  border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--bubble-outline);
 }
 
-h2 {
-  margin-top: 0;
-  color: #8b4513;
-  font-size: 1.8em;
-  text-align: center;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
-}
-
-.translated {
-  font-style: italic;
-  font-size: 20px;
-  line-height: 1.8;
-  color: #2c1810;
-  text-align: center;
-  padding: 10px;
-  background: rgba(255, 255, 255, 0.1);
+.reset-button {
+  margin-top: 10px;
+  padding: 10px 20px;
+  background: linear-gradient(
+    135deg,
+    var(--accent-burgundy) 0%,
+    var(--accent-purple) 100%
+  );
+  color: var(--text-primary);
+  border: 2px solid var(--bubble-outline);
   border-radius: 10px;
-  border: 1px solid #deb887;
+  font-family: "Georgia", serif;
+  font-size: 16px;
+  font-weight: bold;
+  text-shadow: 0 0 10px var(--accent-gold);
+  box-shadow: 0 4px 8px var(--shadow-soft);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  align-self: center;
+}
+
+.reset-button:hover {
+  background: linear-gradient(
+    135deg,
+    var(--accent-purple) 0%,
+    var(--accent-burgundy) 100%
+  );
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px var(--shadow-soft), 0 0 15px rgba(226, 197, 114, 0.5);
+}
+
+.reset-button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px var(--shadow-soft);
 }
 
 @media (max-width: 768px) {
@@ -127,6 +235,15 @@ h2 {
 
   .translated {
     font-size: 18px;
+  }
+
+  .chat-container {
+    max-height: 300px;
+  }
+
+  .reset-button {
+    font-size: 14px;
+    padding: 8px 16px;
   }
 }
 </style>
